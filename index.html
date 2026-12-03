@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Desk">
+<title>Desk</title>
+<style>
+  html, body { margin:0; height:100%; background:#ebe7de; }
+  #msg { position:absolute; top:46%; width:100%; text-align:center; color:#7a7a72;
+         font-family:"Avenir Next",Avenir,"Helvetica Neue",sans-serif; font-size:16px; letter-spacing:3px; font-weight:600; }
+</style>
+</head>
+<body>
+<div id="msg">LOADING</div>
+<script>
+/* LAUNCHER — this file never needs to change.
+   It always loads the newest app.html (skipping the iPad's stored copy), keeps a backup copy
+   so the display still starts if Wi-Fi is down, and hands the screen over to it.
+   To update the display, only upload a new app.html. */
+(function () {
+  var cached = null;
+  try { cached = localStorage.getItem("deskAppSource"); } catch (e) {}
+
+  function show(src) { document.open(); document.write(src); document.close(); }
+
+  function fallback() {
+    if (cached) { show(cached); return; }
+    document.getElementById("msg").textContent = "CAN'T REACH THE DISPLAY · RETRYING";
+    setTimeout(load, 30000);
+  }
+
+  function load() {
+    var x = new XMLHttpRequest();
+    x.open("GET", "app.html?v=" + Date.now(), true);
+    x.timeout = 15000;
+    x.onload = function () {
+      if (x.status === 200 && x.responseText.length > 1000) {
+        try { localStorage.setItem("deskAppSource", x.responseText); } catch (e) {}
+        show(x.responseText);
+      } else fallback();
+    };
+    x.onerror = x.ontimeout = fallback;
+    x.send();
+  }
+  load();
+})();
+</script>
+</body>
+</html>

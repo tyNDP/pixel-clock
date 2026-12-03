@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Desk">
+<title>Desk</title>
+<style>
+  :root { --ink:#1c1c1a; --ink2:#3d3d38; --ink3:#55554f; --ink4:#7a7a72; --paper:#ebe7de; --card:#dcd7cb;
+          --rust:#c65a3a; --sage:#5f8a67; --blue:#4f7c9c; --ontint:#f6f2ea;
+          --sagebg:rgba(95,138,103,0.14); --bluebg:rgba(79,124,156,0.18); --grain:rgba(0,0,0,0.035); }
+  html.night { --ink:#e8e2d6; --ink2:#bdb6a8; --ink3:#a39d90; --ink4:#7d786e; --paper:#1d1c1a; --card:#292824;
+          --rust:#d8714f; --sage:#86ad8c; --blue:#78a3c4; --ontint:#f6f2ea;
+          --sagebg:rgba(134,173,140,0.16); --bluebg:rgba(120,163,196,0.22); --grain:rgba(255,255,255,0.025); }
+  html, body { background:var(--paper); }
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:var(--paper); }
+  body { -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:rgba(0,0,0,0);
+         -webkit-text-size-adjust:100%; }
+  #stage { position:absolute; left:0; top:0; width:100%; height:100%;
+           background-color:var(--paper);
+           background-image:radial-gradient(var(--grain) 1px, transparent 1px); background-size:3px 3px; }
+  .page { position:absolute; left:0; top:0; width:768px; height:1024px; display:none;
+          -webkit-transform-origin:0 0; transform-origin:0 0;
+          font-family:"Avenir Next","DM Sans",Avenir,"Helvetica Neue",sans-serif; color:var(--ink); }
+  .page.on { display:block; }
+  .abs { position:absolute; }
+  .top { left:48px; right:48px; top:40px; display:-webkit-flex; display:flex; -webkit-justify-content:space-between; justify-content:space-between;
+         -webkit-align-items:center; align-items:center; font-size:18px; letter-spacing:3px; font-weight:600; }
+  .loc { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; }
+  .loc i { width:11px; height:11px; border-radius:50%; background:var(--rust); display:inline-block; margin-right:10px; }
+
+  /* ---------- clock page ---------- */
+  .time { left:40px; top:76px; font-size:200px; font-weight:700; letter-spacing:-7px; line-height:1; white-space:nowrap; }
+  .ampm { top:118px; font-size:30px; font-weight:600; letter-spacing:2px; }
+  .day { left:48px; top:300px; font-size:50px; font-weight:700; }
+  .date { left:48px; top:364px; font-size:30px; font-weight:500; color:var(--ink2); }
+  .week { left:48px; right:48px; top:430px; display:-webkit-flex; display:flex; -webkit-justify-content:space-between; justify-content:space-between; }
+  .week div { width:60px; height:60px; border-radius:50%; border:2.5px solid var(--ink); box-sizing:border-box;
+              display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center;
+              font-size:21px; font-weight:700; }
+  .week .today { background:var(--rust); border-color:var(--rust); color:var(--ontint); }
+  .card { left:40px; right:40px; top:524px; height:178px; border-radius:32px; background:var(--card);
+          display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; padding:0 30px; box-sizing:border-box; }
+  .card .now { margin-left:20px; -webkit-flex:1; flex:1; }
+  .card .temp { font-size:96px; font-weight:700; letter-spacing:-3px; line-height:1; }
+  .card .cond { font-size:23px; font-weight:600; margin-top:2px; }
+  .card .feels { font-size:17px; letter-spacing:2px; font-weight:600; color:var(--sage); margin-top:4px; }
+  .hl div { background:var(--paper); border-radius:20px; padding:8px 20px; font-size:25px; font-weight:700; text-align:center; min-width:84px; }
+  .hl div + div { margin-top:12px; }
+  .lbl { display:block; font-size:12px; letter-spacing:3px; font-weight:600; }
+  .hourly { left:40px; right:40px; top:722px; height:200px; border-radius:32px; border:2.5px solid var(--ink); box-sizing:border-box;
+            display:-webkit-flex; display:flex; padding:14px 12px; }
+  .h { -webkit-flex:1; flex:1; display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
+       -webkit-align-items:center; align-items:center; -webkit-justify-content:space-between; justify-content:space-between;
+       border-radius:22px; padding:6px 0; }
+  .h.cur { background:var(--sagebg); }
+  .h .t { font-size:15px; letter-spacing:2px; font-weight:700; }
+  .h .d { font-size:24px; font-weight:700; }
+  .h .p { font-size:13px; font-weight:700; color:var(--blue); height:16px; }
+  .bar { width:34px; height:6px; border-radius:3px; background:var(--bluebg); overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--blue); border-radius:3px; }
+  .stats { left:48px; right:48px; top:946px; display:-webkit-flex; display:flex; -webkit-justify-content:space-between; justify-content:space-between; }
+  .stats div { font-size:20px; font-weight:700; }
+  .stats .lbl { margin-bottom:3px; }
+
+  /* ---------- focus page ---------- */
+  .ring { left:104px; top:110px; }
+  .center { left:0; right:0; top:240px; text-align:center; }
+  .flabel { font-size:24px; letter-spacing:6px; font-weight:700; }
+  .big { font-size:150px; font-weight:700; letter-spacing:-5px; line-height:1.05; }
+  .sub { font-size:22px; font-weight:600; color:var(--ink3); }
+  .rounds { left:0; right:0; top:704px; text-align:center; font-size:0; }
+  .rounds div { display:inline-block; width:26px; height:26px; margin:0 9px; border-radius:50%; border:2.5px solid var(--ink); box-sizing:border-box; }
+  .rounds .done { background:var(--rust); border-color:var(--rust); }
+  .rounds .cur { border-color:var(--rust); border-width:3px; }
+  .fcard { left:40px; right:40px; top:762px; height:132px; border-radius:32px; background:var(--card);
+           display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; padding:0 16px; box-sizing:border-box; }
+  .fcard div { -webkit-flex:1; flex:1; background:var(--paper); border-radius:22px; padding:14px 0; text-align:center; font-size:24px; font-weight:700; margin:0 7px; }
+  .fcard .lbl { margin-bottom:4px; }
+  .fcard div { opacity:0.55; }
+  .fcard div.sel { opacity:1; }
+  .hint { left:0; right:0; top:920px; line-height:1.9; text-align:center; font-size:15px; letter-spacing:3px; font-weight:600; color:var(--ink4); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- ===================== PAGE 1: CLOCK + WEATHER ===================== -->
+  <div class="page" id="p-clock">
+    <div class="abs top"><span class="loc"><i></i>FLOSSMOOR, IL</span><span id="updated">LOADING</span></div>
+    <div class="abs time" id="time">--:--</div>
+    <div class="abs ampm" id="ampm"></div>
+    <div class="abs day" id="day"></div>
+    <div class="abs date" id="date"></div>
+    <div class="abs week" id="week"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
+    <div class="abs card">
+      <span id="bigicon"></span>
+      <div class="now">
+        <div class="temp" id="temp">--°</div>
+        <div class="cond" id="cond">Loading weather</div>
+        <div class="feels" id="feels"></div>
+      </div>
+      <div class="hl">
+        <div><span class="lbl">HIGH</span><span id="hi">--°</span></div>
+        <div><span class="lbl">LOW</span><span id="lo">--°</span></div>
+      </div>
+    </div>
+    <div class="abs hourly" id="hourly"></div>
+    <div class="abs stats">
+      <div><span class="lbl">SUNRISE</span><span id="sunrise">--</span></div>
+      <div><span class="lbl">SUNSET</span><span id="sunset">--</span></div>
+      <div><span class="lbl" style="color:var(--sage)">WIND</span><span id="wind">--</span></div>
+      <div><span class="lbl" style="color:var(--blue)">HUMIDITY</span><span id="hum">--</span></div>
+    </div>
+  </div>
+
+  <!-- ===================== PAGE 2: FOCUS TIMER ===================== -->
+  <div class="page" id="p-focus">
+    <div class="abs top"><span class="loc"><i></i>FOCUS TIMER</span><span id="ftime"></span></div>
+    <svg class="abs ring" width="560" height="560" viewBox="0 0 560 560">
+      <circle id="track" cx="280" cy="280" r="250" fill="none" stroke="#dcd7cb" stroke-width="34"/>
+      <circle id="arc" cx="280" cy="280" r="250" fill="none" stroke="var(--rust)" stroke-width="34" stroke-linecap="round"
+              stroke-dasharray="0 1571" transform="rotate(-90 280 280)"/>
+    </svg>
+    <div class="abs center">
+      <div class="flabel" id="flabel">FOCUS</div>
+      <div class="big" id="fbig">25:00</div>
+      <div class="sub" id="fsub">Tap the ring to start</div>
+    </div>
+    <div class="abs rounds" id="rounds"><div></div><div></div><div></div><div></div></div>
+    <div class="abs fcard">
+      <div id="tileF"><span class="lbl" style="color:var(--rust)">FOCUS</span><span id="lenF"></span></div>
+      <div id="tileS"><span class="lbl" style="color:var(--sage)">SHORT BREAK</span><span id="lenS"></span></div>
+      <div id="tileL"><span class="lbl" style="color:var(--blue)">LONG BREAK</span><span id="lenL"></span></div>
+    </div>
+    <div class="abs hint"><div id="hint">TAP RING TO START · HOLD RING TO RESET</div><div>TAP A TIMER ABOVE TO SWITCH · TAP ELSEWHERE FOR NEXT PAGE</div></div>
+  </div>
+
+</div>
+
+<script>
+/* Desk display — two pages: clock + weather, and a focus timer.
+   Plain ES5 so it runs on iOS 12 Safari (iPad mini 2).
+   Tap = next page (on the timer page: tap the ring to start/pause, hold the ring to reset). */
+(function () {
+
+  // ====== SETTINGS ======
+  var CONFIG = {
+    lat: 41.5428,
+    lon: -87.6845,
+    timezone: "America/Chicago",
+    weatherMinutes: 15,       // how often to refresh weather
+    reloadHours: 6,           // full page refresh (picks up any updates you upload)
+    focusMinutes: 25,
+    shortBreakMinutes: 5,
+    longBreakMinutes: 15,
+    updateCheckMinutes: 10,   // how often to look for a newer app.html
+    nightStartHour: 16,       // night mode from 4 PM...
+    nightEndHour: 6           // ...until 6 AM
+  };
+
+  // colors used inside drawn icons / the timer ring (the rest of the page uses CSS variables)
+  var PALETTES = {
+    day:   { ink: "#1c1c1a", paper: "#ebe7de", sun: "#d49a2a", blue: "#4f7c9c", track: "#dcd7cb",
+             focus: "#c65a3a", short: "#5f8a67", long: "#4f7c9c" },
+    night: { ink: "#e8e2d6", paper: "#2f2d29", sun: "#e0ad45", blue: "#78a3c4", track: "#2f2d29",
+             focus: "#d8714f", short: "#86ad8c", long: "#78a3c4" }
+  };
+  var mode = "day", INK, PAPER, SUN, BLUE, COLORS;
+  function setMode(m) {
+    mode = m;
+    var p = PALETTES[m];
+    INK = p.ink; PAPER = p.paper; SUN = p.sun; BLUE = p.blue;
+    COLORS = { focus: p.focus, short: p.short, long: p.long };
+    document.documentElement.className = m === "night" ? "night" : "";
+    var tr = document.getElementById("track");
+    if (tr) tr.setAttribute("stroke", p.track);
+  }
+  function modeFor(d) {
+    var h = d.getHours();
+    if (/[?&]night=1/.test(location.search)) return "night";
+    return (h >= CONFIG.nightStartHour || h < CONFIG.nightEndHour) ? "night" : "day";
+  }
+  var DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var demo = /[?&]demo=1/.test(location.search);
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? "0" + n : String(n); }
+  // only touch the page when something actually changed (keeps the screen still)
+  function setText(id, v) { var el = $(id); if (el.textContent !== v) el.textContent = v; }
+  function setHTML(id, v) { var el = $(id); if (el._h !== v) { el.innerHTML = v; el._h = v; } }
+  function clock12(d) {
+    var h = d.getHours();
+    return { t: (h % 12 || 12) + ":" + pad(d.getMinutes()), ap: h < 12 ? "AM" : "PM" };
+  }
+  function hm(d) { var c = clock12(d); return c.t + " " + c.ap; }
+  function minsToTime(m) {
+    if (m == null) return "--";
+    var h = Math.floor(m / 60), mm = m % 60;
+    return (h % 12 || 12) + ":" + pad(mm) + (h < 12 ? " AM" : " PM");
+  }
+  function deg(v) { var r = Math.round(v); return (r < 0 ? "−" + (-r) : r) + "°"; }
+
+  // ====== WEATHER ICONS (inline SVG) ======
+  var iconId = 0;
+  function cloudPath(dy, fill) {
+    return '<path transform="translate(0,' + dy + ')" d="M30 112 a24 24 0 0 1 6-46 a32 32 0 0 1 60-6 a26 26 0 0 1 18 52 z" ' +
+           'fill="' + fill + '" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>';
+  }
+  function iconSVG(kind, w) {
+    var id = "dp" + (iconId++);
+    var defs = '<defs><pattern id="' + id + '" width="6" height="6" patternUnits="userSpaceOnUse">' +
+               '<circle cx="3" cy="3" r="1.9" fill="' + SUN + '"/></pattern></defs>';
+    var b = "";
+    var smallSun = '<circle cx="92" cy="44" r="30" fill="url(#' + id + ')"/>';
+    var smallMoon = '<path d="M104 18 a30 30 0 1 0 14 50 a24 24 0 0 1 -14 -50 z" fill="' + PAPER + '" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>';
+    if (kind === "sun") b = '<circle cx="75" cy="65" r="40" fill="url(#' + id + ')"/>';
+    else if (kind === "moon") b = '<path d="M88 22 a44 44 0 1 0 22 78 a36 36 0 0 1 -22 -78 z" fill="' + PAPER + '" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>';
+    else if (kind === "partly") b = smallSun + cloudPath(0, PAPER);
+    else if (kind === "partlyNight") b = smallMoon + cloudPath(0, PAPER);
+    else if (kind === "cloud") b = cloudPath(-6, PAPER);
+    else if (kind === "rain") b = cloudPath(-22, PAPER) + '<g stroke="' + BLUE + '" stroke-width="7" stroke-linecap="round">' +
+        '<line x1="48" y1="104" x2="42" y2="122"/><line x1="74" y1="104" x2="68" y2="122"/><line x1="100" y1="104" x2="94" y2="122"/></g>';
+    else if (kind === "snow") b = cloudPath(-22, PAPER) + '<g fill="' + BLUE + '"><circle cx="46" cy="112" r="6"/><circle cx="74" cy="120" r="6"/><circle cx="102" cy="112" r="6"/></g>';
+    else if (kind === "storm") b = cloudPath(-22, PAPER) + '<path d="M78 92 L62 118 L76 118 L68 134 L94 106 L80 106 Z" fill="' + SUN + '" stroke="' + INK + '" stroke-width="3" stroke-linejoin="round"/>';
+    else if (kind === "fog") b = '<g stroke="' + INK + '" stroke-width="7" stroke-linecap="round" fill="none">' +
+        '<line x1="22" y1="40" x2="128" y2="40"/><line x1="12" y1="66" x2="118" y2="66"/><line x1="30" y1="92" x2="136" y2="92"/></g>';
+    return '<svg width="' + w + '" height="' + Math.round(w * 130 / 150) + '" viewBox="0 0 150 130">' + defs + b + '</svg>';
+  }
+  function kindFor(code, isDay) {
+    if (code === 0 || code === 1) return isDay ? "sun" : "moon";
+    if (code === 2) return isDay ? "partly" : "partlyNight";
+    if (code === 3) return "cloud";
+    if (code === 45 || code === 48) return "fog";
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+    if (code >= 95) return "storm";
+    return "cloud";
+  }
+  function labelFor(code, isDay) {
+    if (code === 0) return isDay ? "Sunny" : "Clear";
+    if (code === 1) return isDay ? "Mostly sunny" : "Mostly clear";
+    if (code === 2) return "Partly cloudy";
+    if (code === 3) return "Cloudy";
+    if (code === 45 || code === 48) return "Fog";
+    if (code >= 51 && code <= 57) return "Drizzle";
+    if (code >= 61 && code <= 67) return "Rain";
+    if (code >= 71 && code <= 77) return "Snow";
+    if (code >= 80 && code <= 82) return "Showers";
+    if (code === 85 || code === 86) return "Snow showers";
+    if (code >= 95) return "Thunderstorms";
+    return "";
+  }
+  function compass(d) {
+    return ["N","NE","E","SE","S","SW","W","NW"][Math.round(((d % 360) + 360) % 360 / 45) % 8];
+  }
+
+  // ====== WEATHER DATA ======
+  // Built to survive network hiccups: retries quickly after a failure, keeps the last good
+  // forecast on the iPad (so a reload never shows a blank card), and re-checks when the app reopens.
+  var W = null, weatherError = false, updatedAt = null, lastErr = "", busy = false;
+  var retryDelay = 30000, retryTimer = null;
+
+  function isoMinutes(iso) {
+    var m = /T(\d\d):(\d\d)/.exec(iso || "");
+    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+  }
+  // "2026-12-01T09:00" -> local Date (iOS 12 parses these strings inconsistently, so do it by hand)
+  function parseLocal(iso) {
+    var m = /(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(iso || "");
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : 0;
+  }
+  function demoData() {
+    var now = new Date(), hrs = [], kinds = [2, 2, 3, 3, 61, 61, 73, 3, 3, 3, 3, 3], temps = [1, 2, 2, 3, 3, 2, 1, 0, 0, -1, -1, -2], pr = [0, 0, 10, 20, 40, 60, 50, 20, 10, 0, 0, 0];
+    var base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours()).getTime();
+    for (var i = 0; i < 12; i++) hrs.push({ ts: base + i * 3600000, hour: (now.getHours() + i) % 24, code: kinds[i], isDay: 1, temp: temps[i], pop: pr[i] });
+    return { temp: 1, feels: -4, code: 2, isDay: 1, hum: 78, wind: 14, windDir: 315, hi: 3, lo: -3,
+             sunrise: 416, sunset: 981, hours: hrs };
+  }
+  function saveWeather() {
+    try { localStorage.setItem("deskWeather", JSON.stringify({ W: W, at: updatedAt.getTime() })); } catch (e) {}
+  }
+  function loadWeather() {
+    try {
+      var s = JSON.parse(localStorage.getItem("deskWeather"));
+      if (s && s.W && s.W.hours && s.W.hours[0] && s.W.hours[0].ts && Date.now() - s.at < 12 * 3600000) {
+        W = s.W; updatedAt = new Date(s.at);
+      }
+    } catch (e) {}
+  }
+  function failed(reason) {
+    weatherError = true; lastErr = reason; busy = false;
+    renderWeather();
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(fetchWeather, retryDelay);        // try again soon: 30s, 1m, 2m, 4m... up to 10m
+    retryDelay = Math.min(retryDelay * 2, 10 * 60000);
+  }
+
+  function fetchWeather() {
+    if (demo) { W = demoData(); updatedAt = new Date(); renderWeather(); return; }
+    if (busy) return;
+    busy = true;
+    clearTimeout(retryTimer);
+    var url = "https://api.open-meteo.com/v1/forecast" +
+      "?latitude=" + CONFIG.lat + "&longitude=" + CONFIG.lon +
+      "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m" +
+      "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" +
+      "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset" +
+      "&wind_speed_unit=kmh&forecast_days=2&timezone=" + encodeURIComponent(CONFIG.timezone) +
+      "&_=" + Date.now();                                    // never reuse a cached (possibly failed) response
+    var xhr = new XMLHttpRequest();
+    try { xhr.open("GET", url, true); } catch (e) { failed("CAN'T CONNECT"); return; }
+    xhr.timeout = 20000;
+    xhr.onload = function () {
+      if (xhr.status !== 200) { failed("SERVER " + xhr.status); return; }
+      try {
+        var d = JSON.parse(xhr.responseText), c = d.current, h = d.hourly;
+        var hrs = [];
+        for (var j = 0; j < h.time.length; j++) {
+          hrs.push({ ts: parseLocal(h.time[j]), hour: parseInt(h.time[j].substr(11, 2), 10), code: h.weather_code[j],
+                     isDay: h.is_day[j], temp: h.temperature_2m[j], pop: h.precipitation_probability[j] || 0 });
+        }
+        W = { temp: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, isDay: c.is_day,
+              hum: c.relative_humidity_2m, wind: c.wind_speed_10m, windDir: c.wind_direction_10m,
+              hi: d.daily.temperature_2m_max[0], lo: d.daily.temperature_2m_min[0],
+              sunrise: isoMinutes(d.daily.sunrise[0]), sunset: isoMinutes(d.daily.sunset[0]), hours: hrs };
+      } catch (e) { failed("BAD DATA"); return; }
+      weatherError = false; lastErr = ""; busy = false;
+      retryDelay = 30000;
+      updatedAt = new Date();
+      saveWeather();
+      renderWeather();
+    };
+    xhr.onerror = function () { failed("NO CONNECTION"); };
+    xhr.ontimeout = function () { failed("TIMED OUT"); };
+    xhr.send();
+  }
+  // the next 8 hours starting with the current hour (works from saved data too)
+  function upcomingHours() {
+    var n = new Date(), cur = new Date(n.getFullYear(), n.getMonth(), n.getDate(), n.getHours()).getTime(), out = [];
+    for (var i = 0; i < W.hours.length && out.length < 8; i++) if (W.hours[i].ts >= cur) out.push(W.hours[i]);
+    return out;
+  }
+
+  // ====== PAGE 1 RENDERING ======
+  function renderClock(now) {
+    var c = clock12(now);
+    setText("time", c.t);
+    setText("ampm", c.ap);
+    // put AM/PM just right of the time
+    var tw = $("time").offsetWidth;
+    var ap = $("ampm"), left = Math.min(40 + tw + 20, 768 - 48 - ap.offsetWidth) + "px";
+    if (ap.style.left !== left) ap.style.left = left;
+    setText("day", DAYS[now.getDay()]);
+    setText("date", MONTHS[now.getMonth()] + " " + now.getDate() + ", " + now.getFullYear());
+    var wk = $("week").children;
+    for (var i = 0; i < 7; i++) {
+      var want = i === now.getDay() ? "today" : "";
+      if (wk[i].className !== want) wk[i].className = want;
+    }
+  }
+
+  function renderWeather() {
+    if (!W) {
+      setText("cond", weatherError ? "Weather unavailable" : "Loading weather");
+      setText("feels", weatherError ? lastErr + " \u00b7 RETRYING" : "");
+      setText("updated", weatherError ? "OFFLINE" : "LOADING");
+      return;
+    }
+    setHTML("bigicon", mode + "|" + kindFor(W.code, W.isDay));
+    if ($("bigicon")._k !== $("bigicon")._h) { $("bigicon").innerHTML = iconSVG(kindFor(W.code, W.isDay), 130); $("bigicon")._k = $("bigicon")._h; }
+    setText("temp", deg(W.temp));
+    setText("cond", labelFor(W.code, W.isDay));
+    setText("feels", "FEELS LIKE " + deg(W.feels));
+    setText("hi", deg(W.hi));
+    setText("lo", deg(W.lo));
+    setText("sunrise", minsToTime(W.sunrise));
+    setText("sunset", minsToTime(W.sunset));
+    setText("wind", Math.round(W.wind) + " km/h " + compass(W.windDir));
+    setText("hum", Math.round(W.hum) + "%");
+    var u = clock12(updatedAt);
+    setText("updated", (weatherError ? "OFFLINE \u00b7 UPDATED " : "UPDATED ") + u.t);
+
+    var hours = upcomingHours(), html = "";
+    for (var i = 0; i < hours.length; i++) {
+      var hr = hours[i];
+      var lab = i === 0 ? "NOW" : (hr.hour % 12 || 12) + (hr.hour < 12 ? "A" : "P");
+      var pop = Math.round(hr.pop);
+      html += '<div class="h' + (i === 0 ? " cur" : "") + '"><div class="t">' + lab + '</div>' +
+              iconSVG(kindFor(hr.code, hr.isDay), 58) +
+              '<div class="d">' + deg(hr.temp) + '</div>' +
+              '<div class="p">' + (pop > 0 ? pop + "%" : "") + '</div>' +
+              '<div class="bar"><i style="width:' + pop + '%"></i></div></div>';
+    }
+    // icons get fresh pattern ids each render, so compare on data instead of html
+    var sig = mode + JSON.stringify(hours);
+    if ($("hourly")._sig !== sig) { $("hourly").innerHTML = html; $("hourly")._sig = sig; }
+  }
+
+  // ====== FOCUS TIMER ======
+  var F = { phase: "focus", running: false, endAt: 0, remaining: 0, done: 0 };
+  function phaseLen(p) {
+    return (p === "focus" ? CONFIG.focusMinutes : p === "short" ? CONFIG.shortBreakMinutes : CONFIG.longBreakMinutes) * 60000;
+  }
+  function saveFocus() { try { localStorage.setItem("deskFocus", JSON.stringify(F)); } catch (e) {} }
+  function loadFocus() {
+    try {
+      var s = JSON.parse(localStorage.getItem("deskFocus"));
+      if (s && s.phase) { F = s; return; }
+    } catch (e) {}
+    F.remaining = phaseLen("focus");
+  }
+  function left(ms) { return F.running ? Math.max(0, F.endAt - ms) : F.remaining; }
+
+  function focusTick(ms) {
+    if (!F.running || ms < F.endAt) return;
+    var endedAt = F.endAt;
+    chime();
+    if (F.phase === "focus") {
+      F.done++;
+      F.phase = (F.done % 4 === 0) ? "long" : "short";
+      F.remaining = phaseLen(F.phase);
+      F.running = true;                         // breaks start on their own
+      F.endAt = endedAt + F.remaining;
+      if (F.endAt < ms) { F.running = false; F.phase = "focus"; F.remaining = phaseLen("focus"); } // app was closed for a while
+    } else {
+      if (F.phase === "long") F.done = 0;       // finished a full set of 4
+      F.phase = "focus";
+      F.remaining = phaseLen("focus");
+      F.running = false;                        // focus waits for your tap
+    }
+    saveFocus();
+  }
+  function focusToggle() {
+    var ms = Date.now();
+    if (F.running) { F.remaining = Math.max(0, F.endAt - ms); F.running = false; }
+    else { F.running = true; F.endAt = ms + F.remaining; }
+    saveFocus();
+  }
+  function selectPhase(p) {
+    F.phase = p; F.running = false; F.remaining = phaseLen(p);
+    saveFocus();
+  }
+  function focusReset() {
+    F = { phase: "focus", running: false, endAt: 0, remaining: phaseLen("focus"), done: 0 };
+    saveFocus();
+  }
+
+  function renderFocus(now) {
+    var ms = now.getTime(), l = left(ms), total = phaseLen(F.phase);
+    var col = COLORS[F.phase];
+    setText("ftime", hm(now));
+    setText("flabel", F.phase === "focus" ? "FOCUS" : (F.phase === "short" ? "SHORT BREAK" : "LONG BREAK"));
+    if ($("flabel").style.color !== col) $("flabel").style.color = col;
+    var s = Math.ceil(l / 1000);
+    setText("fbig", Math.floor(s / 60) + ":" + pad(s % 60));
+
+    var round = (F.done % 4) + 1, sub;
+    if (F.running && F.phase === "focus") sub = "Round " + round + " of 4 · ends " + hm(new Date(F.endAt));
+    else if (F.running && F.phase === "short") sub = "Stretch, refill · round " + round + " at " + hm(new Date(F.endAt));
+    else if (F.running) sub = "Nice work · new set at " + hm(new Date(F.endAt));
+    else if (l < total) sub = "Paused · tap the ring to resume";
+    else if (F.phase !== "focus") sub = "Tap the ring to start your break";
+    else sub = F.done > 0 ? "Round " + round + " of 4 · tap the ring to start" : "Tap the ring to start";
+    setText("fsub", sub);
+    setText("hint", (F.running ? "TAP RING TO PAUSE" : "TAP RING TO START") + " · HOLD RING TO RESET");
+    var tiles = { focus: "tileF", short: "tileS", long: "tileL" };
+    for (var k in tiles) {
+      var el = $(tiles[k]), on = k === F.phase;
+      var cls = on ? "sel" : "", sh = on ? "inset 0 0 0 3px " + COLORS[k] : "none";
+      if (el.className !== cls) el.className = cls;
+      if (el.style.boxShadow !== sh) { el.style.webkitBoxShadow = sh; el.style.boxShadow = sh; }
+    }
+
+    var arc = $("arc"), frac = l / total, len = (1571 * frac).toFixed(1);
+    var started = F.running || l < total;
+    var dash = started && frac > 0.002 ? len + " 1571" : "0 1571";
+    if (arc.getAttribute("stroke-dasharray") !== dash) arc.setAttribute("stroke-dasharray", dash);
+    if (arc.getAttribute("stroke") !== col) arc.setAttribute("stroke", col);
+    arc.setAttribute("stroke-opacity", dash === "0 1571" ? "0" : "1");
+
+    var dots = $("rounds").children, filled = F.done % 4;
+    if (F.phase === "long") filled = 4;
+    for (var i = 0; i < 4; i++) {
+      var cls = i < filled ? "done" : (i === filled && F.phase === "focus" ? "cur" : "");
+      if (dots[i].className !== cls) dots[i].className = cls;
+    }
+  }
+
+  // ====== SOUND (gentle chime when a timer phase ends) ======
+  var actx = null;
+  function unlockAudio() {
+    try {
+      if (!actx) {
+        var A = window.AudioContext || window.webkitAudioContext;
+        if (!A) return;
+        actx = new A();
+        var b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource();
+        src.buffer = b; src.connect(actx.destination);
+        if (src.start) src.start(0); else src.noteOn(0);
+      }
+      if (actx.state === "suspended" && actx.resume) actx.resume();
+    } catch (e) {}
+  }
+  function chime() {
+    if (!actx) return;
+    try {
+      var notes = [659, 784, 988], t0 = actx.currentTime;
+      for (var i = 0; i < notes.length; i++) {
+        var o = actx.createOscillator(), g = actx.createGain(), st = t0 + i * 0.28;
+        o.type = "sine"; o.frequency.value = notes[i];
+        g.gain.setValueAtTime(0, st);
+        g.gain.linearRampToValueAtTime(0.25, st + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 1.2);
+        o.connect(g); g.connect(actx.destination);
+        o.start(st); o.stop(st + 1.3);
+      }
+    } catch (e) {}
+  }
+
+  // ====== PAGES, SCALING, INPUT ======
+  var pages = [$("p-clock"), $("p-focus")], pageIndex = 0;
+  var scale = 1, offX = 0, offY = 0;
+
+  function layout() {
+    var w = window.innerWidth, h = window.innerHeight;
+    scale = Math.min(w / 768, h / 1024);
+    offX = Math.round((w - 768 * scale) / 2);
+    offY = Math.round((h - 1024 * scale) / 2);
+    var tf = "translate(" + offX + "px," + offY + "px) scale(" + scale + ")";
+    for (var i = 0; i < pages.length; i++) { pages[i].style.webkitTransform = tf; pages[i].style.transform = tf; }
+  }
+  function showPage(i) {
+    pageIndex = (i + pages.length) % pages.length;
+    for (var k = 0; k < pages.length; k++) pages[k].className = "page" + (k === pageIndex ? " on" : "");
+    try { localStorage.setItem("deskPage", String(pageIndex)); } catch (e) {}
+    update(true);
+  }
+
+  var lastMinute = -1;
+  function update(force) {
+    var now = new Date(), ms = now.getTime();
+    focusTick(ms);
+    var m = modeFor(now);
+    if (m !== mode) { setMode(m); force = true; if (W) renderWeather(); }
+    if (pageIndex === 0) {
+      if (force || now.getMinutes() !== lastMinute) {
+        renderClock(now); lastMinute = now.getMinutes();
+        if (W && (force || lastMinute === 0)) renderWeather();
+      }
+    } else {
+      renderFocus(now);
+    }
+  }
+
+  function inRing(x, y) {
+    var dx = (x - offX) / scale - 384, dy = (y - offY) / scale - 390;
+    return dx * dx + dy * dy <= 300 * 300;
+  }
+  function tileAt(x, y) {
+    var dx = (x - offX) / scale, dy = (y - offY) / scale;
+    if (dy < 762 || dy > 894 || dx < 40 || dx > 728) return null;
+    return dx < 269 ? "focus" : (dx < 499 ? "short" : "long");
+  }
+  function handle(x, y, held) {
+    unlockAudio();
+    var tile = pageIndex === 1 ? tileAt(x, y) : null;
+    if (tile) { selectPhase(tile); update(true); return; }
+    if (pageIndex === 1 && inRing(x, y)) {
+      if (held) focusReset(); else focusToggle();
+      update(true);
+      return;
+    }
+    if (!held) showPage(pageIndex + 1);
+  }
+  var touchStart = 0;
+  document.addEventListener("touchstart", function () { touchStart = Date.now(); }, false);
+  document.addEventListener("touchend", function (e) {
+    e.preventDefault();
+    var t = e.changedTouches[0];
+    handle(t.clientX, t.clientY, Date.now() - touchStart > 500);
+  }, false);
+  var mouseStart = 0;   // for testing on a computer
+  document.addEventListener("mousedown", function () { mouseStart = Date.now(); });
+  document.addEventListener("mouseup", function (e) { handle(e.clientX, e.clientY, Date.now() - mouseStart > 500); });
+  window.addEventListener("resize", layout);
+  window.addEventListener("orientationchange", function () { setTimeout(layout, 300); });
+
+  // ====== START ======
+  setMode(modeFor(new Date()));
+  setText("lenF", CONFIG.focusMinutes + " min");
+  setText("lenS", CONFIG.shortBreakMinutes + " min");
+  setText("lenL", CONFIG.longBreakMinutes + " min");
+  loadFocus();
+  layout();
+  var start = 0;
+  try { start = parseInt(localStorage.getItem("deskPage"), 10) || 0; } catch (e) {}
+  var qp = /[?&]page=(\d)/.exec(location.search);
+  if (qp) start = parseInt(qp[1], 10);
+  showPage(start);
+  // ====== AUTO-UPDATE ======
+  // index.html (the launcher) stores the app it loaded. Every few minutes, compare with the
+  // app.html on GitHub; if you've uploaded a new one, reload to pick it up. Never mid-timer.
+  function checkForUpdate() {
+    if (demo || F.running) return;
+    var cached = null;
+    try { cached = localStorage.getItem("deskAppSource"); } catch (e) {}
+    if (!cached) return;                                   // opened directly, not through the launcher
+    var x = new XMLHttpRequest();
+    x.open("GET", "app.html?v=" + Date.now(), true);
+    x.timeout = 20000;
+    x.onload = function () {
+      if (x.status === 200 && x.responseText.length > 1000 && x.responseText !== cached) location.reload();
+    };
+    x.send();
+  }
+  setInterval(checkForUpdate, CONFIG.updateCheckMinutes * 60000);
+
+  loadWeather();
+  renderWeather();
+  fetchWeather();
+  setInterval(fetchWeather, CONFIG.weatherMinutes * 60 * 1000);
+  // re-check right away when the app comes back to the front or Wi-Fi returns
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { retryDelay = 30000; fetchWeather(); update(true); } });
+  window.addEventListener("pageshow", function () { fetchWeather(); });
+  window.addEventListener("online", function () { retryDelay = 30000; fetchWeather(); });
+  setInterval(function () { update(false); }, 1000);   // cheap check; only redraws what changed
+  (function scheduleReload() {
+    setTimeout(function () {
+      if (F.running) scheduleReload();   // never reload in the middle of a timer
+      else location.reload();
+    }, CONFIG.reloadHours * 3600 * 1000);
+  })();
+})();
+</script>
+</body>
+</html>
